@@ -88,6 +88,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check out the private Indeed data repo
+        # Per-user scraped JSONLs (<name>.jsonl) live in the PRIVATE repo —
+        # they must never ship in this public one. Each user's config.yaml
+        # points at ../../indeed-jobs/<name>.jsonl, which resolves from
+        # users/<name>/ to this checkout. INDEED_JOBS_TOKEN is a PAT that
+        # can read dayanandjha37/indeed-jobs (the Mac pushes to it; CI only
+        # reads). Same action version as the checkout above.
+        uses: actions/checkout@v4
+        with:
+          repository: dayanandjha37/indeed-jobs
+          path: indeed-jobs
+          token: ${{ secrets.INDEED_JOBS_TOKEN }}
+
       - name: Restore the dedupe store
         # seen.json is what stops a user being emailed the same job twice, so
         # it has to survive between runs. It is NOT committed: it is personal,

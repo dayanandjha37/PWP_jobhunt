@@ -115,4 +115,10 @@ tracker_csv: out/tracker.csv
 
 # Indeed jobs scraped by NaukriResumeUploader, one JSON per line. Absent or
 # empty = source disabled; a set path with no file yet is just zero jobs.
-indeed_file: /Users/Shared/Files From d.localized/Ollama/Job-application-assistant/indeed-jobs/indeed-jobs.jsonl
+# Repo-relative (this config runs from the repo root): the private data repo
+# clone sits at ./indeed-jobs locally and is checked out there in CI. The root
+# config carries the primary user's tuning, so it names the primary's file —
+# a shared config cannot template <name>. In CI's copy-fallback (no
+# CONFIG_YAML_<user> secret) this resolves under users/<name>/ and stays
+# absent, i.e. source disabled — the safe degradation.
+indeed_file: indeed-jobs/dayanand.jsonl
