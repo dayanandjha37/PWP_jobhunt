@@ -52,3 +52,7 @@ users/sample/resume.*
 PLAN.md
 PLAN-CI.md
 ARCHITECTURE.md
+
+# private scraped-job data repo clone — per-user JSONLs never ship
+# from this public repo (they live in dayanandjha37/indeed-jobs)
+indeed-jobs/
