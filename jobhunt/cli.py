@@ -298,15 +298,20 @@ def cmd_run(args) -> int:
     print(f"  wrote {path}")
 
     sent = False
+    mail_error = None
     if args.send:
         try:
             mailer.send(subject, doc)
             sent = True
         except Exception as e:  # bad app password, blocked port, offline
-            print(f"  ! email failed ({type(e).__name__}: {e}) — digest still on disk")
+            mail_error = f"{type(e).__name__}: {e}"
+            print(f"  ! email failed ({mail_error}) — digest still on disk")
     else:
         print("  --send not passed, email skipped")
 
+    # Record + CSV always run: a failed send leaves emailed:false, so P2's
+    # requeue brings these jobs back until delivered. The red exit below is
+    # the alarm, not data loss.
     store.record(jobs, emailed=sent)
     csv_path = store.export_csv(cfg.get("tracker_csv", "out/tracker.csv"))
 
@@ -314,6 +319,13 @@ def cmd_run(args) -> int:
           f"-> {candidates} new -> {len(shortlist)} in digest")
     print(f"subject: {subject}")
     print(f"tracker: {store.stats()}  ({csv_path})")
+    if mail_error:
+        # ::error:: renders as an annotation in the Actions run summary; the
+        # exit code turns the digest job red -> run-all marks the user
+        # FAILED -> GitHub sends the failure notification.
+        print(f"::error::digest not delivered ({mail_error}) — jobs recorded "
+              "emailed:false, they retry next run")
+        return 1
     return 0
 
 
