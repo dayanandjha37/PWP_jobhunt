@@ -242,6 +242,22 @@ def cmd_run(args) -> int:
         subject, doc = digest_mod.build([], scanned, 0, store.stats())
         path = digest_mod.write(doc, cfg.get("digest_file", "out/digest.html"))
         print(f"\nnothing new today. preview: {path}")
+        # Heartbeat: on an empty day with --send, still mail the digest, so a
+        # silent inbox means the channel broke, not that the boards went
+        # quiet. On by default (a newly added user gets it with zero config);
+        # email_on_empty: false in a user's config.yaml opts them out.
+        if not args.send:
+            return 0
+        if not bool(cfg.get("email_on_empty", True)):
+            print("  heartbeat skipped (email_on_empty: false in config)")
+            return 0
+        try:
+            mailer.send(subject, doc)
+        except Exception as e:  # bad app password, blocked port, offline —
+            # same alarm as a full digest (P3): nothing was lost (there were
+            # no jobs to record), but the channel is down and must be loud.
+            print(f"::error::heartbeat not delivered ({type(e).__name__}: {e})")
+            return 1
         return 0
 
     # ---- 3. screen

@@ -96,6 +96,15 @@ draft_jd_chars: 7000
 score_threshold: 7.0
 max_per_digest: 5
 
+# --- email -------------------------------------------------------------------
+
+# Heartbeat on empty days: with --send, a run that finds nothing new still
+# mails the "No new matches today" digest, so a silent inbox means the mail
+# channel broke, not that the boards went quiet. On by default — a newly
+# added user gets it with zero config. Set false to mail only when there
+# are matches (per-user: put it in that user's config.yaml).
+email_on_empty: true
+
 # --- paths ------------------------------------------------------------------
 
 companies_file: companies.yaml
