@@ -17,7 +17,7 @@ from . import digest as digest_mod
 from . import extract
 from . import filtergen
 from . import ingest, llm, mailer
-from .fetch import fetch_all, fetch_indeed
+from .fetch import fetch_all, fetch_indeed, fetch_naukri
 from .mock import fetch_all_mock
 from .prefilter import prefilter
 from .providers import LLMError, resolve
@@ -211,6 +211,18 @@ def cmd_run(args) -> int:
             print(f"  indeed: imported {len(indeed_jobs)} job(s) from "
                   f"{Path(indeed_file).name}")
         jobs = jobs + indeed_jobs
+
+    # Naukri jobs from the same Java app's second scraper: same shared-JSONL
+    # contract as indeed_file, per-user file under the repo's naukri/ dir
+    # (naukri_file). Absent/empty = source disabled; from here they flow
+    # through prefilter/screen/digest with no special-casing either.
+    naukri_file = cfg.get("naukri_file")
+    if naukri_file:
+        naukri_jobs = fetch_naukri(naukri_file)
+        if naukri_jobs:
+            print(f"  naukri: imported {len(naukri_jobs)} job(s) from "
+                  f"{Path(naukri_file).name}")
+        jobs = jobs + naukri_jobs
 
     # jobs exported by the Indeed scraper (file drop into inbox/)
     inbox_dir = cfg.get("inbox_dir")
