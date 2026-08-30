@@ -18,8 +18,9 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from jobhunt import mock
-from jobhunt.fetch import (fetch_indeed, fetch_smartrecruiters, parse_ashby,
-                           parse_greenhouse, parse_indeed, parse_lever,
+from jobhunt.fetch import (fetch_indeed, fetch_naukri, fetch_smartrecruiters,
+                           parse_ashby, parse_greenhouse, parse_indeed,
+                           parse_lever, parse_naukri,
                            parse_smartrecruiters, strip_html)
 from jobhunt.mock import fetch_all_mock
 from jobhunt.prefilter import prefilter
@@ -240,6 +241,62 @@ def test_fetch_indeed_skips_malformed_lines(tmp_path):
     f.write_text("{not json\n\n" + good + "\n[1, 2]\n", encoding="utf-8")
     jobs = fetch_indeed(f)
     assert [j.job_id for j in jobs] == ["indeed:abc123"]
+
+
+# ---------------------------------------------------------------- naukri ---
+
+NAUKRI_ROWS = [
+    # camelCase shape, byte-identical to the Indeed export the Java scraper writes
+    {"jobId": "naukri:250826501966", "ats": "naukri", "company": "Cisco",
+     "title": "Software Engineer", "location": "Bengaluru",
+     "url": "https://www.naukri.com/job-listings-software-engineer-cisco-bengaluru-1-to-3-years-250826501966",
+     "description": "Java, Spring Boot, Kubernetes.",
+     "salary": None, "postedAt": None,
+     "scrapedAt": "2026-08-30T01:17:02"},
+    {"jobId": "naukri:250826502001", "ats": "naukri", "company": "Globex",
+     "title": "Backend Engineer", "location": "Noida, India",
+     "url": "https://www.naukri.com/job-listings-backend-engineer-globex-noida-250826502001",
+     "description": "REST APIs, MySQL.",
+     "salary": "6-9 Lacs P.A.", "postedAt": "2026-08-28T00:00:00",
+     "scrapedAt": "2026-08-30T01:17:02"},
+]
+
+
+def test_parse_naukri_maps_every_field():
+    jobs = parse_naukri(NAUKRI_ROWS)
+    assert len(jobs) == 2
+    j = jobs[0]
+    assert j.job_id == "naukri:250826501966"
+    assert j.ats == "naukri"
+    assert j.company == "Cisco"
+    assert j.title == "Software Engineer"
+    assert j.location == "Bengaluru"
+    assert j.url.endswith("250826501966")
+    assert "Spring Boot" in j.description
+    assert j.posted_at is None and j.salary is None   # nullable extras degrade
+    assert jobs[1].salary == "6-9 Lacs P.A."
+    assert jobs[1].posted_at == "2026-08-28T00:00:00"
+
+
+def test_parse_naukri_normalizes_a_bare_id_to_the_namespaced_id():
+    jobs = parse_naukri([{"jobId": "250826501966", "title": "Software Engineer"}])
+    assert jobs[0].job_id == "naukri:250826501966"
+
+
+def test_parse_naukri_drops_rows_that_cannot_dedupe():
+    assert parse_naukri([{"title": "no id"}, "not a dict", None]) == []
+
+
+def test_fetch_naukri_missing_file_is_empty_not_a_crash(tmp_path):
+    assert fetch_naukri(tmp_path / "nope.jsonl") == []
+
+
+def test_fetch_naukri_skips_malformed_lines(tmp_path):
+    f = tmp_path / "naukri-jobs.jsonl"
+    good = json.dumps(NAUKRI_ROWS[0])
+    f.write_text("{not json\n\n" + good + "\n[1, 2]\n", encoding="utf-8")
+    jobs = fetch_naukri(f)
+    assert [j.job_id for j in jobs] == ["naukri:250826501966"]
 
 
 # -------------------------------------------------------------- prefilter ---

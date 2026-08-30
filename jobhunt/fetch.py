@@ -181,6 +181,33 @@ def parse_indeed(rows: Iterable[Any]) -> list[Job]:
     return out
 
 
+def parse_naukri(rows: Iterable[Any]) -> list[Job]:
+    """JSONL rows written by the Naukri scraper (NaukriResumeUploader),
+    camelCase shape byte-identical to the Indeed export. Rows without a
+    jobId are dropped — an id-less row can never dedupe against seen.json."""
+    out = []
+    for r in rows or []:
+        if not isinstance(r, dict):
+            continue
+        jk = str(r.get("jobId") or r.get("jk") or "").strip()
+        if not jk:
+            continue
+        if not jk.startswith("naukri:"):
+            jk = f"naukri:{jk}"
+        out.append(Job(
+            job_id=jk,
+            ats="naukri",
+            company=str(r.get("company") or "Unknown").strip(),
+            title=str(r.get("title") or "").strip(),
+            location=str(r.get("location") or "").strip(),
+            url=str(r.get("url") or ""),
+            description=str(r.get("description") or "").strip(),
+            posted_at=r.get("postedAt"),
+            salary=r.get("salary"),
+        ))
+    return out
+
+
 ENDPOINTS = {
     "greenhouse": ("https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true", parse_greenhouse),
     "lever":      ("https://api.lever.co/v0/postings/{slug}?mode=json", parse_lever),
@@ -284,6 +311,30 @@ def fetch_indeed(path: str | Path) -> list[Job]:
         except json.JSONDecodeError:
             print(f"  ! indeed: skipping malformed line in {p.name}")
     return parse_indeed(rows)
+
+
+def fetch_naukri(path: str | Path) -> list[Job]:
+    """Read the shared Naukri JSONL export (one job per line, written by the
+    Java scraper). Returns [] on a missing file or bad lines — the same
+    never-raise contract as fetch_board."""
+    p = Path(path)
+    if not p.exists():
+        return []
+    try:
+        lines = p.read_text(encoding="utf-8").splitlines()
+    except OSError as e:
+        print(f"  ! naukri -> {type(e).__name__}: {e}")
+        return []
+    rows: list[Any] = []
+    for line in lines:
+        s = line.strip()
+        if not s:
+            continue
+        try:
+            rows.append(json.loads(s))
+        except json.JSONDecodeError:
+            print(f"  ! naukri: skipping malformed line in {p.name}")
+    return parse_naukri(rows)
 
 
 def fetch_all(companies: Iterable[dict], sleep: float = 0.25) -> list[Job]:
